@@ -1,23 +1,81 @@
 package com.example.bank.service;
 
-import com.example.bank.dto.AccountDto;
-
 import java.util.List;
 
 /**
  * @author Rishika
  **/
-public interface AccountService {
+import com.example.bank.entity.Account;
+import com.example.bank.repository.AccountRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
 
-    AccountDto createAccount(AccountDto  accountDto);
+@Service
+public class AccountService {
 
-    AccountDto getAccountById(Long id);
+    @Autowired
+    private AccountRepository accountRepository;
 
-    AccountDto deposit(Long id, double amount);
+    @Autowired
+    private KafkaTemplate<String, String> kafkaTemplate;
 
-    AccountDto withdraw(Long id, double amount);
+    public void createAccount(Long userId, String email) {
+        Account account = new Account();
+        account.setUserId(userId);
+        account.setBalance(0.0);
+        accountRepository.save(account);
+        // Send account creation notification via Kafka, including email
+        kafkaTemplate.send("account-created-email-topic", email);
+    }
 
-    List<AccountDto> getAllAccounts();
+    public Account getAccount(Long accountNumber) {
+        return accountRepository.findById(accountNumber).orElseThrow(() -> new RuntimeException("Account not found"));
+    }
 
-    void deleteAccount(Long id);
+    public List<Account> getUserAccounts(Long userId) {
+        return accountRepository.findByUserId(userId);
+    }
+
+    public Double getBalance(Long accountNumber) {
+        Account account = getAccount(accountNumber);
+        return account.getBalance();
+    }
+
+
+    public void deposit(Long accountNumber, Double amount, String email, String userDetails) {
+        Account account = getAccount(accountNumber);
+        if (amount <= 0) throw new IllegalArgumentException("Deposit amount must be positive");
+        account.setBalance(account.getBalance() + amount);
+        accountRepository.save(account);
+        String transactionDetails = "Deposit of " + amount + " to account " + accountNumber;
+        if (userDetails != null && !userDetails.isEmpty()) {
+            transactionDetails += " (Details: " + userDetails + ")";
+        }
+        kafkaTemplate.send("transaction-email-topic", email + ": " + transactionDetails);
+    }
+
+    public void withdraw(Long accountNumber, Double amount, String email, String userDetails) {
+        Account account = getAccount(accountNumber);
+        if (amount <= 0) throw new IllegalArgumentException("Withdrawal amount must be positive");
+        if (account.getBalance() < amount) throw new IllegalArgumentException("Insufficient balance");
+        account.setBalance(account.getBalance() - amount);
+        accountRepository.save(account);
+        String transactionDetails = "Withdrawal of " + amount + " from account " + accountNumber;
+        if (userDetails != null && !userDetails.isEmpty()) {
+            transactionDetails += " (Details: " + userDetails + ")";
+        }
+        kafkaTemplate.send("transaction-email-topic", email + ": " + transactionDetails);
+    }
+
+    public void transfer(Long fromAccount, Long toAccount, Double amount, String email, String userDetails) {
+        withdraw(fromAccount, amount, email, userDetails);
+        deposit(toAccount, amount, email, userDetails);
+        String transactionDetails = "Transfer of " + amount + " from account " + fromAccount + " to " + toAccount;
+        if (userDetails != null && !userDetails.isEmpty()) {
+            transactionDetails += " (Details: " + userDetails + ")";
+        }
+        kafkaTemplate.send("transaction-email-topic", email + ": " + transactionDetails);
+    }
+
 }

@@ -1,71 +1,62 @@
 package com.example.bank.controller;
 
 
-import com.example.bank.dto.AccountDto;
+import com.example.bank.dto.CreateAccountRequest;
+import com.example.bank.dto.TransactionRequest;
+import com.example.bank.entity.Account;
+
 import com.example.bank.service.AccountService;
-import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Map;
 
-/**
- * @author Rishika
- **/
 @RestController
 @RequestMapping("/api/accounts")
 public class AccountController {
 
+    @Autowired
     private AccountService accountService;
 
-    public AccountController(AccountService accountService) {
-        this.accountService = accountService;
+    @PostMapping("/createaccount")
+    public ResponseEntity<String> createAccount(@Valid @RequestBody CreateAccountRequest request) {
+        accountService.createAccount(request.getUserId(), request.getEmail());
+        return ResponseEntity.ok("Account created successfully");
     }
 
-    // Add Account REST API
-    @PostMapping
-    public ResponseEntity<AccountDto> addAccount(@RequestBody AccountDto accountDto) {
-        return new ResponseEntity<>(accountService.createAccount(accountDto), HttpStatus.CREATED);
+    @GetMapping("/getaccount/{accountNumber}")
+    public ResponseEntity<Account> getAccount(@PathVariable Long accountNumber) {
+        return ResponseEntity.ok(accountService.getAccount(accountNumber));
     }
 
-    // Get Account REST API
-    @GetMapping("/{id}")
-    public ResponseEntity<AccountDto> getAccountbyId(@PathVariable Long id) {
-        AccountDto accountDto = accountService.getAccountById(id);
-        return new ResponseEntity<>(accountDto, HttpStatus.OK);
+    @GetMapping("/getuseraccounts/{userId}")
+    public ResponseEntity<List<Account>> getUserAccounts(@PathVariable Long userId) {
+        return ResponseEntity.ok(accountService.getUserAccounts(userId));
     }
 
-    //Deposit REST API
-    @PutMapping("/{id}/deposit")
-    public ResponseEntity<AccountDto> deposit(@PathVariable Long id, @RequestBody Map<String, Double> request) {
-
-        Double amount = request.get("amount");
-        AccountDto accountDto = accountService.deposit(id, amount);
-        return new ResponseEntity<>(accountDto, HttpStatus.OK);
+    @GetMapping("/getbalance/{accountNumber}")
+    public ResponseEntity<Double> getBalance(@PathVariable Long accountNumber) {
+        return ResponseEntity.ok(accountService.getBalance(accountNumber));
     }
 
-    // Withdraw REST API
-    @PutMapping("/{id}/withdraw")
-    public ResponseEntity<AccountDto> withdraw(@PathVariable Long id, @RequestBody Map<String, Double> request) {
-
-        Double amount = request.get("amount");
-        AccountDto accountDto = accountService.withdraw(id, amount);
-        return new ResponseEntity<>(accountDto, HttpStatus.OK);
+    @PostMapping("/deposit/{accountNumber}")
+    public ResponseEntity<String> deposit(@PathVariable Long accountNumber, @Valid @RequestBody TransactionRequest request) {
+        accountService.deposit(accountNumber, request.getAmount(), request.getEmail(), request.getDetails());
+        return ResponseEntity.ok("Deposit successful");
     }
 
-    // Get ALL Accounts REST API
-    @GetMapping
-    public ResponseEntity<List<AccountDto>> getAllAccounts(){
-        List<AccountDto> accounts = accountService.getAllAccounts();
-        return ResponseEntity.ok(accounts);
-
+    @PostMapping("/withdraw/{accountNumber}")
+    public ResponseEntity<String> withdraw(@PathVariable Long accountNumber, @Valid @RequestBody TransactionRequest request) {
+        accountService.withdraw(accountNumber, request.getAmount(), request.getEmail(), request.getDetails());
+        return ResponseEntity.ok("Withdrawal successful");
     }
 
-    // Delete Account REST API
-    @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteAccount(@PathVariable Long id){
-        accountService.deleteAccount(id);
-        return ResponseEntity.ok("Account deleted successfully");
+    @PostMapping("/transfer/{fromAccount}/{toAccount}")
+    public ResponseEntity<String> transfer(@PathVariable Long fromAccount, @PathVariable Long toAccount, @Valid @RequestBody TransactionRequest request) {
+        accountService.transfer(fromAccount, toAccount, request.getAmount(), request.getEmail(), request.getDetails());
+        return ResponseEntity.ok("Transfer successful");
     }
+
 }
